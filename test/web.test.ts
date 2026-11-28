@@ -32,6 +32,39 @@ test('plain HTTP is served, never redirected to HTTPS', () => {
   });
 });
 
+test('www redirects to the apex over http', () => {
+  const t = synth();
+  const fns = t.findResources('AWS::CloudFront::Function');
+  const code: string = Object.values(fns)[0].Properties.FunctionCode;
+  expect(code).toContain("'http://amiget.org' + r.uri");
+  expect(code).toContain('statusCode: 301');
+  t.hasResourceProperties('AWS::CloudFront::Distribution', {
+    DistributionConfig: {
+      DefaultCacheBehavior: {
+        FunctionAssociations: [{ EventType: 'viewer-request' }],
+      },
+    },
+  });
+});
+
+test('the redirect function: www to the apex, path and query kept', () => {
+  const fns = synth().findResources('AWS::CloudFront::Function');
+  const code: string = Object.values(fns)[0].Properties.FunctionCode;
+  const handler = new Function(`${code}; return handler;`)();
+  const req = (host: string, uri: string, querystring: object = {}) =>
+    ({ request: { uri, querystring, headers: { host: { value: host } } } });
+
+  const r = handler(req('www.amiget.org', '/velox.html',
+    { a: { value: '1' }, b: { value: '', multiValue: [{ value: '' }, { value: '2' }] } }));
+  expect(r.statusCode).toBe(301);
+  expect(r.headers.location.value).toBe('http://amiget.org/velox.html?a=1&b&b=2');
+
+  expect(handler(req('WWW.amiget.org', '/')).headers.location.value).toBe('http://amiget.org/');
+
+  const apex = req('amiget.org', '/index.html');
+  expect(handler(apex)).toBe(apex.request);
+});
+
 test('the bucket is not public', () => {
   synth().hasResourceProperties('AWS::S3::Bucket', {
     PublicAccessBlockConfiguration: {

@@ -36,6 +36,31 @@ export class WebStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
 
+    // www.amiget.org/x -> 301 http://amiget.org/x (the query kept). Always
+    // to http: that is the site's address, also from https://www.
+    const wwwRedirect = new cloudfront.Function(this, 'WwwRedirect', {
+      comment: `www.${props.domainName} -> ${props.domainName}`,
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`
+function handler(event) {
+  var r = event.request;
+  var host = r.headers.host ? r.headers.host.value.toLowerCase() : '';
+  if (host.indexOf('www.') !== 0) return r;
+  var q = [];
+  for (var k in r.querystring) {
+    var v = r.querystring[k];
+    var all = v.multiValue ? v.multiValue : [v];
+    for (var i = 0; i < all.length; i++)
+      q.push(all[i].value === '' ? k : k + '=' + all[i].value);
+  }
+  return {
+    statusCode: 301,
+    statusDescription: 'Moved Permanently',
+    headers: { location: { value: 'http://${props.domainName}' + r.uri + (q.length ? '?' + q.join('&') : '') } }
+  };
+}`),
+    });
+
     const distribution = new cloudfront.Distribution(this, 'Distribution', {
       comment: `${props.domainName} website`,
       domainNames: names,
@@ -47,6 +72,10 @@ export class WebStack extends cdk.Stack {
         // Plain HTTP, no redirect to HTTPS (overrides the cdk.json default)
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.ALLOW_ALL,
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+        functionAssociations: [{
+          function: wwwRedirect,
+          eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
+        }],
       },
     });
 
