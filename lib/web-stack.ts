@@ -77,6 +77,14 @@ function handler(event) {
           eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
         }],
       },
+      // A missing file: the site's own 404 page with a 404 status. The bucket
+      // is private, so S3 answers 403 for a missing file, not 404.
+      errorResponses: [403, 404].map(httpStatus => ({
+        httpStatus,
+        responseHttpStatus: 404,
+        responsePagePath: '/404.html',
+        ttl: cdk.Duration.minutes(5),
+      })),
     });
 
     new s3deploy.BucketDeployment(this, 'Deploy', {

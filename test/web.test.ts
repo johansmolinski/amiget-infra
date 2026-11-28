@@ -65,6 +65,18 @@ test('the redirect function: www to the apex, path and query kept', () => {
   expect(handler(apex)).toBe(apex.request);
 });
 
+test('missing files get the 404 page with a 404 status', () => {
+  synth().hasResourceProperties('AWS::CloudFront::Distribution', {
+    DistributionConfig: {
+      CustomErrorResponses: [403, 404].map(code => ({
+        ErrorCode: code,
+        ResponseCode: 404,
+        ResponsePagePath: '/404.html',
+      })),
+    },
+  });
+});
+
 test('the bucket is not public', () => {
   synth().hasResourceProperties('AWS::S3::Bucket', {
     PublicAccessBlockConfiguration: {
