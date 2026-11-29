@@ -6,6 +6,7 @@ import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
+import * as path from 'path';
 import { Construct } from 'constructs';
 
 export interface WebStackProps extends cdk.StackProps {
@@ -87,13 +88,29 @@ function handler(event) {
       })),
     });
 
+    // The pages. download/ is left to the deployment below: excluded here
+    // from the upload and from pruning.
     new s3deploy.BucketDeployment(this, 'Deploy', {
       sources: [s3deploy.Source.asset(props.webDir, {
-        exclude: ['.git', '.gitignore', '*.md'],
+        exclude: ['.git', '.gitignore', '*.md', 'download'],
       })],
       destinationBucket: bucket,
+      exclude: ['download/*'],
       distribution,
       distributionPaths: ['/*'],
+    });
+
+    // The programs (LhA archives), served over plain HTTP like the pages so
+    // that Amigas without AmiSSL can fetch them. Sent as files to save, not
+    // to show: browsers on the Amiga map types to viewers.
+    new s3deploy.BucketDeployment(this, 'DeployDownloads', {
+      sources: [s3deploy.Source.asset(path.join(props.webDir, 'download'))],
+      destinationBucket: bucket,
+      destinationKeyPrefix: 'download/',
+      contentType: 'application/octet-stream',
+      contentDisposition: 'attachment',
+      distribution,
+      distributionPaths: ['/download/*'],
     });
 
     const zone = route53.HostedZone.fromHostedZoneAttributes(this, 'Zone', {

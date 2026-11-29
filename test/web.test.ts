@@ -1,3 +1,4 @@
+import * as path from 'path';
 import * as cdk from 'aws-cdk-lib/core';
 import { Template } from 'aws-cdk-lib/assertions';
 import { CertificateStack } from '../lib/certificate-stack';
@@ -17,7 +18,7 @@ function synth() {
     domainName: 'amiget.org',
     hostedZoneId: 'Z123',
     certificate: cert.certificate,
-    webDir: __dirname,
+    webDir: path.join(__dirname, 'site'),
   });
   return Template.fromStack(web);
 }
@@ -91,4 +92,17 @@ test('the bucket is not public', () => {
 test('both names point at the distribution, over IPv4 and IPv6', () => {
   const t = synth();
   t.resourceCountIs('AWS::Route53::RecordSet', 4);
+});
+
+test('downloads are sent as files to save, without pruning the pages', () => {
+  const t = synth();
+  t.hasResourceProperties('Custom::CDKBucketDeployment', {
+    DestinationBucketKeyPrefix: 'download/',
+    SystemMetadata: { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment' },
+    DistributionPaths: ['/download/*'],
+  });
+  t.hasResourceProperties('Custom::CDKBucketDeployment', {
+    Exclude: ['download/*'],
+    DistributionPaths: ['/*'],
+  });
 });

@@ -28,7 +28,9 @@ beside this one as `../web`.
     npx cdk deploy --all --profile amiget
 
 Deploying `AmigetWeb` uploads the working tree of `../web` (committed or
-not) and invalidates CloudFront's cache.
+not) and invalidates CloudFront's cache. `../web/download/` (the programs'
+LhA archives) is a separate upload, sent as `application/octet-stream` with
+`Content-Disposition: attachment` so that Amiga browsers save the files.
 
 The deploying IAM user only may assume the CDK bootstrap roles
 (`cdk-hnb659fds-*`); CDK is bootstrapped in eu-north-1 and us-east-1.
